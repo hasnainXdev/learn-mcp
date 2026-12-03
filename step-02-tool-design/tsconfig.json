@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    // TypeScript only type-checks here. Wrangler bundles the code with esbuild.
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ES2022",
+    "lib": ["ES2022"],
+    // "bundler" matches how Wrangler resolves imports such as "agents/mcp/server".
+    "moduleResolution": "bundler",
+    // Each file must compile on its own, because esbuild transpiles file by file.
+    "isolatedModules": true,
+    "strict": true,
+    "skipLibCheck": true,
+    // Workers types come from `wrangler types`; "node" comes from @types/node.
+    "types": ["./worker-configuration.d.ts", "node"]
+  },
+  "include": ["src", "test", "vitest.config.ts"]
+}

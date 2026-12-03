@@ -1,0 +1,30 @@
+import { McpServer } from "@modelcontextprotocol/server";
+import { registerCreateNoteTool } from "./tools/create-note";
+import { registerDeleteNoteTool } from "./tools/delete-note";
+import { registerGetNoteTool } from "./tools/get-note";
+import { registerListNotesTool } from "./tools/list-notes";
+
+// The factory createMcpHandler calls on every request. It must return a new
+// McpServer each time and keep nothing in module scope: the notes themselves
+// live in the NOTES KV namespace.
+export function createServer(): McpServer {
+  const server = new McpServer(
+    // The title is the human-readable name some clients show for the server.
+    { name: "learn-mcp-step-02", title: "My Notes", version: "0.1.0" },
+    {
+      // Sent when a client connects. It tells the model what this server is
+      // for, so a request like "what notes have I saved?" is linked to these
+      // tools even in a fresh chat where no tool is named. Facts only: how to
+      // behave belongs in the tool descriptions.
+      instructions:
+        "A personal notes store. It saves, lists, reads and deletes the user's saved notes, each with a title and some text. It is the place for things the user wrote down, saved earlier or wants to remember, and for requests to find, read or remove them.",
+    },
+  );
+
+  registerListNotesTool(server);
+  registerGetNoteTool(server);
+  registerCreateNoteTool(server);
+  registerDeleteNoteTool(server);
+
+  return server;
+}
