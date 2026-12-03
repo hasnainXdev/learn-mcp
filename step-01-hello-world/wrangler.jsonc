@@ -1,0 +1,8 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-01",
+  "main": "src/index.ts",
+  // Today's date in UTC when this step was created. No "nodejs_compat" flag is
+  // needed: Node.js compatibility is on by default for dates from 2026-08-04.
+  "compatibility_date": "2026-12-02"
+}
