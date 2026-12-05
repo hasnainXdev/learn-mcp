@@ -1,0 +1,6 @@
+# Copy this file to .dev.vars (it is git-ignored) and fill in the secret.
+# Generate one with: openssl rand -base64 32
+# For the deployed Worker, set the secret with: npx wrangler secret put BETTER_AUTH_SECRET
+BETTER_AUTH_SECRET=replace-with-a-long-random-value
+# Only for local development; the deployed address is "vars" in wrangler.jsonc.
+BETTER_AUTH_URL=http://localhost:8787
