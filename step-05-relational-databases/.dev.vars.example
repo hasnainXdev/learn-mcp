@@ -1,0 +1,21 @@
+# Copy this file to .dev.vars (it is git-ignored) and fill in the secret.
+# Generate one with: openssl rand -base64 32
+# For the deployed Worker, set the secret with: npx wrangler secret put BETTER_AUTH_SECRET
+BETTER_AUTH_SECRET=replace-with-a-long-random-value
+# Only for local development; the deployed address is "vars" in wrangler.jsonc.
+BETTER_AUTH_URL=http://localhost:8787
+
+# The Neon connection string of your DEV branch (Neon console, Connect, "Pooled
+# connection"). Used by `npm run dev` and `npm run db:migrate`. Never use the
+# step-05 branch here: it is the one that is graded. The deployed Worker gets its
+# string with: npx wrangler secret put DATABASE_URL
+DATABASE_URL=postgresql://user:password@ep-example-pooler.region.aws.neon.tech/neondb?sslmode=verify-full
+
+# Tests do not use DATABASE_URL. `npm test` starts its own Postgres in Docker and
+# removes it afterwards. With no Docker, run a local Postgres and set
+# TEST_DATABASE_URL (an admin login on this computer) in your shell when you test.
+
+# The graded step-05 branch uses a second git-ignored file, .env.step-05, with one line:
+#   DATABASE_URL=<the pooled connection string of the step-05 branch>
+# `npm run db:migrate:step` and `npm run db:seed:step` read it. Never put that
+# string in .dev.vars.

@@ -1,0 +1,141 @@
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import pg from "pg";
+import type { TestProject } from "vitest/node";
+import { migrate } from "../scripts/migrate-lib.ts";
+import { readMigrations } from "../scripts/read-migrations.ts";
+
+// Gives the test run a real Postgres that it owns, so a wrong SQL statement
+// fails a test instead of passing against a mock.
+//
+// It runs once, in Node, before any test file:
+//   1. starts a throwaway Postgres in Docker (or uses TEST_DATABASE_URL, for CI
+//      with a Postgres service container),
+//   2. applies the real db/migrations files to a template database with the
+//      same runner `npm run db:migrate` uses,
+//   3. tells the tests how to reach it. Each test file then clones the template
+//      into a database of its own (test/use-test-database.ts).
+// When the run ends the container is removed.
+//
+// It never touches Neon: any address that is not on this computer is refused.
+
+declare module "vitest" {
+  export interface ProvidedContext {
+    testDatabase: { adminUrl: string; template: string };
+  }
+}
+
+// Neon's Postgres major version is 18. The default is the image already on this
+// computer; set TEST_POSTGRES_IMAGE=postgres:18-alpine to match Neon exactly.
+const IMAGE = process.env.TEST_POSTGRES_IMAGE ?? "postgres:16-alpine";
+const TEMPLATE = "stockroom_template";
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+function assertLocal(url: URL): void {
+  if (!LOCAL_HOSTS.has(url.hostname)) {
+    throw new Error(
+      `Refusing to run tests against "${url.hostname}". Tests only use a Postgres on this computer, never Neon.`,
+    );
+  }
+}
+
+// Tests need a Postgres on this computer. Say so plainly when there is no way to get one.
+function assertDockerWorks(): void {
+  try {
+    execFileSync("docker", ["info"], { stdio: "ignore", timeout: 20_000 });
+  } catch {
+    throw new Error(
+      [
+        "The tests need a Postgres on this computer, and Docker is not available to start one.",
+        "Either install and start Docker, then run npm test again,",
+        "or point TEST_DATABASE_URL at a Postgres you run yourself, for example:",
+        "  TEST_DATABASE_URL=postgres://postgres:password@localhost:5432/postgres npm test",
+        "Use an admin login on a local Postgres: the run creates and drops its own databases there.",
+        "Never use your Neon dev or step-05 branch: the tests are not meant to run on Neon.",
+      ].join("\n"),
+    );
+  }
+}
+
+async function waitUntilReady(adminUrl: string): Promise<void> {
+  // The Postgres image starts, restarts once after setting itself up, then listens
+  // for good, so try for a while.
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const client = new pg.Client({ connectionString: adminUrl });
+    client.on("error", () => undefined);
+    try {
+      await client.connect();
+      await client.query("SELECT 1");
+      return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    } finally {
+      await client.end().catch(() => undefined);
+    }
+  }
+  throw new Error("The test Postgres did not become ready in 30 seconds.");
+}
+
+export default async function setup(project: TestProject): Promise<() => Promise<void>> {
+  let adminUrl = process.env.TEST_DATABASE_URL;
+  let container: string | undefined;
+
+  if (adminUrl) {
+    assertLocal(new URL(adminUrl));
+  } else {
+    assertDockerWorks();
+    const password = randomBytes(12).toString("hex");
+    // -p 127.0.0.1::5432 publishes the port on this computer only, on a free port Docker picks.
+    container = execFileSync(
+      "docker",
+      ["run", "-d", "--rm", "-e", `POSTGRES_PASSWORD=${password}`, "-p", "127.0.0.1::5432", IMAGE],
+      { encoding: "utf8" },
+    ).trim();
+    const mapped = execFileSync("docker", ["port", container, "5432/tcp"], { encoding: "utf8" });
+    const port = /:(\d+)\s*$/m.exec(mapped)?.[1];
+    if (!port) throw new Error(`Could not find the port of test container ${container}.`);
+    adminUrl = `postgres://postgres:${password}@127.0.0.1:${port}/postgres`;
+  }
+
+  try {
+    await waitUntilReady(adminUrl);
+
+    const admin = new pg.Client({ connectionString: adminUrl });
+    await admin.connect();
+    try {
+      await admin.query(`DROP DATABASE IF EXISTS ${TEMPLATE} WITH (FORCE)`);
+      await admin.query(`CREATE DATABASE ${TEMPLATE}`);
+    } finally {
+      await admin.end();
+    }
+
+    // The real migrations, in the template. A template must have no open connections
+    // when it is cloned, so this client closes first.
+    const templateUrl = new URL(adminUrl);
+    templateUrl.pathname = `/${TEMPLATE}`;
+    const client = new pg.Client({ connectionString: templateUrl.toString() });
+    await client.connect();
+    try {
+      await migrate(client, readMigrations());
+    } finally {
+      await client.end();
+    }
+  } catch (error) {
+    if (container) execFileSync("docker", ["rm", "-f", container], { stdio: "ignore" });
+    throw error;
+  }
+
+  project.provide("testDatabase", { adminUrl, template: TEMPLATE });
+
+  return async () => {
+    if (container) {
+      execFileSync("docker", ["rm", "-f", container], { stdio: "ignore" });
+    } else {
+      // A Postgres we did not start: remove only the template this run made.
+      const admin = new pg.Client({ connectionString: adminUrl });
+      await admin.connect();
+      await admin.query(`DROP DATABASE IF EXISTS ${TEMPLATE} WITH (FORCE)`);
+      await admin.end();
+    }
+  };
+}
