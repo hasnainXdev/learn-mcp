@@ -1,0 +1,54 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-06",
+  "main": "src/index.ts",
+  // Today's date in UTC when this step was created. No "nodejs_compat" flag is
+  // needed: Node.js compatibility is on by default for dates from 2026-08-04.
+  "compatibility_date": "2026-12-06",
+  // Only the address in BETTER_AUTH_URL should answer. Without these two lines
+  // Wrangler also publishes a "preview URL" for every version, with a different
+  // host name: more public addresses for the same secrets and database, none of
+  // which match the issuer in the tokens.
+  "workers_dev": true,
+  "preview_urls": false,
+  // Better Auth imports Zod as "zod/v4" while our code imports "zod". Zod 4
+  // ships both paths as separate files, so the bundle got two copies of Zod and
+  // the Worker failed at startup with "ZodLazy is not a constructor". Pointing
+  // "zod/v4" at "zod" makes every import use the same copy.
+  "alias": {
+    "zod/v4": "zod"
+  },
+  // The public address of this Worker. It is the OAuth issuer and the base of
+  // the MCP server's identifier (<this address>/mcp), so it must match the
+  // address clients connect to. `.dev.vars` overrides it for `npm run dev`.
+  // BETTER_AUTH_SECRET and DATABASE_URL (the Neon connection string) are secrets,
+  // so they are not here: see .dev.vars.example.
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-06.mcp-apps.workers.dev"
+  },
+  // The business database (Neon), reached through Hyperdrive. Hyperdrive keeps a
+  // pool of connections near Neon and hands the Worker one per transaction, so
+  // many short requests do not open a Postgres connection each. The id is the one
+  // printed by `wrangler hyperdrive create`. The connection string lives in
+  // Hyperdrive, not here: the Worker only ever sees env.HYPERDRIVE.connectionString.
+  // For `npm run dev` the string comes from the git-ignored .env.connector-dev
+  // (see package.json), never from this file.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "34326f42d6c54310a00fc27adee4f992"
+    }
+  ],
+  // Sign-in data only (users, sessions, companies, OAuth clients and tokens).
+  // Business data never goes here. The code reads the database as env.DB.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "learn-mcp-step-06-auth",
+      // The id printed by `wrangler d1 create learn-mcp-step-06-auth`.
+      "database_id": "d432d22c-7f6a-441f-abbd-b42972b4bd5f",
+      // Where `wrangler d1 migrations apply` looks for the schema files.
+      "migrations_dir": "migrations"
+    }
+  ]
+}

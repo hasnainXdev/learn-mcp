@@ -1,0 +1,28 @@
+# Copy this file to .dev.vars (it is git-ignored) and fill in the secret.
+# Generate one with: openssl rand -base64 32
+# For the deployed Worker, set the secret with: npx wrangler secret put BETTER_AUTH_SECRET
+BETTER_AUTH_SECRET=replace-with-a-long-random-value
+# Only for local development; the deployed address is "vars" in wrangler.jsonc.
+BETTER_AUTH_URL=http://localhost:8787
+
+# Nothing about the database goes in this file. wrangler dev hands EVERYTHING in
+# .dev.vars to the Worker, and the Worker must never hold the owner's password.
+#
+# The Neon connection strings live in other git-ignored files (all matched by
+# ".env.*" in .gitignore), one line each:
+#
+#   .env.dev                DATABASE_URL=<OWNER string of the dev branch>
+#   .env.step-06            DATABASE_URL=<OWNER string of the step-06 (production) branch>
+#       The owner string (neondb_owner) is for the scripts only: migrate, seed, check.
+#       Copy it from the Neon console: Connect, the branch, role neondb_owner.
+#
+#   .env.connector-dev      written by `npm run db:connector`; read by `npm run dev`,
+#                           so the local Worker logs in as the connector role
+#   .env.connector-step-06  written by `npm run db:connector:step`; the string you
+#                           give to `wrangler hyperdrive create`
+#       The connector string is for the Worker only. A script writes it, and nobody
+#       prints it or pastes it into chat.
+#
+# Tests use none of these. `npm test` starts its own Postgres in Docker and removes
+# it afterwards. With no Docker, run a local Postgres and set TEST_DATABASE_URL (an
+# admin login on this computer) in your shell when you test.

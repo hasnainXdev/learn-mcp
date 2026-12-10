@@ -1,0 +1,44 @@
+{
+  "name": "learn-mcp-step-06",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "node --env-file=.env.connector-dev ./node_modules/wrangler/bin/wrangler.js dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "wrangler types && tsc",
+    "test": "vitest run",
+    "auth:generate": "auth generate --config scripts/auth.config.ts --adapter kysely --dialect sqlite --output scripts/schema.generated.sql --yes",
+    "db:migrate": "node --env-file=.env.dev scripts/migrate.ts",
+    "db:migrate:step": "node --env-file=.env.step-06 scripts/migrate.ts",
+    "db:seed": "node --env-file=.env.dev scripts/seed-company.ts",
+    "db:seed:step": "node --env-file=.env.step-06 scripts/seed-company.ts",
+    "db:connector": "node --env-file=.env.dev scripts/set-connector-password.ts .env.connector-dev CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE",
+    "db:connector:step": "node --env-file=.env.step-06 scripts/set-connector-password.ts .env.connector-step-06 CONNECTOR_URL",
+    "db:check": "node --env-file=.env.dev scripts/check-roles.ts",
+    "db:check:step": "node --env-file=.env.step-06 scripts/check-roles.ts"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.29",
+    "@better-auth/mcp": "1.7.29",
+    "@better-auth/oauth-provider": "1.7.29",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "better-auth": "1.7.29",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.2",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "auth": "1.7.29",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.170.0"
+  }
+}
