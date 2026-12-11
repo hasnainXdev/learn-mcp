@@ -1,0 +1,40 @@
+import { env } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+import { LANES, rpc } from "./helpers";
+
+// What the server tells a client about itself.
+
+describe("server", () => {
+  it.each(LANES)("lists its tools with honest annotations (%s clients)", async (lane) => {
+    const reply = await rpc(lane, "tools/list", {});
+    const tools = (reply.result as unknown as {
+      tools: { name: string; annotations?: Record<string, boolean> }[];
+    }).tools;
+
+    expect(tools.map((tool) => tool.name).sort()).toEqual([
+      "answer_business_question",
+      "compare_designs",
+      "create_order",
+      "describe_schema",
+      "get_company_settings",
+      "get_sales_summary",
+      "invite_member",
+      "list_company_members",
+      "list_my_companies",
+      "list_orders",
+      "remove_member",
+      "update_company_settings",
+    ]);
+    // Four tools change data (an order, the company settings, who is in the company); every other one is read-only.
+    const writes = ["create_order", "update_company_settings", "invite_member", "remove_member"];
+    for (const tool of tools) expect(tool.annotations?.readOnlyHint, tool.name).toBe(!writes.includes(tool.name));
+  });
+
+  it("no longer has the notes store: sign-in data in D1, business data in Neon", () => {
+    expect("NOTES" in env).toBe(false);
+    expect("DB" in env).toBe(true);
+    expect("HYPERDRIVE" in env).toBe(true);
+    // The Worker holds no database password of its own: Hyperdrive does.
+    expect("DATABASE_URL" in env).toBe(false);
+  });
+});

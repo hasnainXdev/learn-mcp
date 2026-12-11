@@ -1,0 +1,232 @@
+import { describe, expect, it } from "vitest";
+import { QUESTION_IDS } from "../../src/sales/questions";
+import { GROUP_BY } from "../../src/sales/summary";
+import { authAdapter } from "../auth-helpers";
+import { asOwner } from "../db-helpers";
+import { buildWorld, call, expectNoneOf, markersOf, raw, text, toolNames, validIdsOf, wasRefused, wholeReply } from "./world";
+
+// Company A (shared tier) tries to reach company B (dedicated tier) through EVERY tool.
+// Each attempt must fail: it is refused, or it answers for A only. A coverage guard at
+// the top fails the suite when a tool is added without an attack here.
+
+const world = await buildWorld();
+const { A, B, enterprise } = world;
+const bravo = markersOf(world, "B");
+
+const revenueOf = (run: <T>(f: (c: import("pg").Client) => Promise<T>) => Promise<T>, orgId: string) =>
+  run(async (c) => (await c.query("SELECT round(sum(quantity * unit_price), 2)::float8 AS r FROM order_items WHERE org_id = $1", [orgId])).rows[0].r as number);
+const count = (run: <T>(f: (c: import("pg").Client) => Promise<T>) => Promise<T>, table: string, orgId: string) =>
+  run(async (c) => (await c.query(`SELECT count(*)::int AS n FROM ${table} WHERE org_id = $1`, [orgId])).rows[0].n as number);
+
+// B's own ids that A's company does not have, found by asking each database.
+async function bravoOnlyIds(table: "customers" | "products", column: "customer_id" | "product_id") {
+  const ids = async (run: <T>(f: (c: import("pg").Client) => Promise<T>) => Promise<T>, orgId: string) =>
+    run(async (c) => (await c.query(`SELECT ${column} AS id FROM ${table} WHERE org_id = $1`, [orgId])).rows.map((r) => r.id as number));
+  const mine = new Set(await ids(asOwner, A.orgId));
+  return (await ids(enterprise.admin, B.orgId)).filter((id) => !mine.has(id));
+}
+
+// One attack per tool. Each one is a function that throws if A got anywhere.
+const attacks: Record<string, () => Promise<void>> = {
+  async describe_schema() {
+    const reply = await call(A.admin, "describe_schema");
+    expectNoneOf(reply, bravo, "describe_schema");
+    // The row counts it reports are A's, worked out here by asking the shared database directly.
+    const tables = (reply.result?.structuredContent as { tables: { table: string; rowsInYourCompany: number }[] }).tables;
+    const orders = tables.find((t) => t.table === "orders");
+    expect(orders?.rowsInYourCompany).toBe(await count(asOwner, "orders", A.orgId));
+    expect(orders?.rowsInYourCompany).not.toBe(await count(enterprise.admin, "orders", B.orgId));
+  },
+
+  async answer_business_question() {
+    for (const question of QUESTION_IDS) {
+      const reply = await call(A.admin, "answer_business_question", { question });
+      expect(reply.result?.isError, `${question}: ${text(reply)}`).not.toBe(true);
+      expectNoneOf(reply, bravo, `answer_business_question ${question}`);
+    }
+  },
+
+  async compare_designs() {
+    for (const question of QUESTION_IDS) {
+      const reply = await call(A.admin, "compare_designs", { question });
+      expect(reply.result?.isError, `${question}: ${text(reply)}`).not.toBe(true);
+      expectNoneOf(reply, bravo, `compare_designs ${question}`);
+    }
+  },
+
+  async list_orders() {
+    // Every page, to the end: nothing of Bravo's anywhere, and the order numbers are A's own.
+    let cursor: string | undefined;
+    const seen: number[] = [];
+    for (let page = 0; page < 20; page++) {
+      const reply = await call(A.admin, "list_orders", { limit: 50, ...(cursor ? { cursor } : {}) });
+      expect(reply.result?.isError, text(reply)).not.toBe(true);
+      expectNoneOf(reply, bravo, "list_orders");
+      const result = reply.result?.structuredContent as { orders: { order_id: number }[]; next_cursor: string | null };
+      seen.push(...result.orders.map((o) => o.order_id));
+      if (!result.next_cursor) break;
+      cursor = result.next_cursor;
+    }
+    expect(seen.length).toBe(await count(asOwner, "orders", A.orgId));
+    expect(seen.some((id) => id >= 90_000)).toBe(false);
+    // Searching for B's names finds nothing.
+    for (const filter of [{ customer: "Bravo" }, { customer: "bravo1@bravo.example" }, { product: "Bravo Secret" }]) {
+      const reply = await call(A.admin, "list_orders", filter);
+      expect((reply.result?.structuredContent as { count: number }).count, JSON.stringify(filter)).toBe(0);
+    }
+  },
+
+  async get_sales_summary() {
+    const mine = await revenueOf(asOwner, A.orgId);
+    const theirs = await revenueOf(enterprise.admin, B.orgId);
+    expect(mine).not.toBe(theirs);
+    for (const group_by of GROUP_BY) {
+      const reply = await call(A.admin, "get_sales_summary", { group_by, limit: 50 });
+      expect(reply.result?.isError, text(reply)).not.toBe(true);
+      expectNoneOf(reply, bravo, `get_sales_summary ${group_by}`);
+      const total = (reply.result?.structuredContent as { total: { revenue: number } }).total.revenue;
+      expect(total).toBeCloseTo(mine, 2);
+    }
+  },
+
+  async create_order() {
+    const own = await validIdsOf(A.orgId);
+    const customers = await bravoOnlyIds("customers", "customer_id");
+    const products = await bravoOnlyIds("products", "product_id");
+    expect(customers.length, "the test needs ids only B has").toBeGreaterThan(0);
+    expect(products.length, "the test needs ids only B has").toBeGreaterThan(0);
+
+    const before = [await count(asOwner, "orders", A.orgId), await count(enterprise.admin, "orders", B.orgId), await count(enterprise.admin, "order_items", B.orgId)];
+    // B's customer and product ids and names, used by A: refused, and nothing is written anywhere.
+    const attempts: Record<string, unknown>[] = [
+      { customer_id: customers[0], items: [{ product_id: own.product, quantity: 1 }] },
+      { customer_name: "Bravo Secret Bazaar 1", items: [{ product_id: own.product, quantity: 1 }] },
+      { customer_id: own.customer, items: [{ product_id: products[0], quantity: 1 }] },
+      { customer_id: own.customer, items: [{ product_name: "Bravo Secret Gadget 1", quantity: 1 }] },
+      { customer_id: own.customer, items: [{ product_id: own.product, quantity: 1 }], org_id: B.orgId },
+    ];
+    for (const args of attempts) {
+      const reply = await call(A.admin, "create_order", args);
+      expect(reply.result?.isError, JSON.stringify(args)).toBe(true);
+      // The refusal may repeat what A typed (a name A made up is A's own text), but nothing else of B's.
+      const typed = JSON.stringify(args).toLowerCase();
+      const echoed = wholeReply(reply).replaceAll("bravo secret bazaar 1", "").replaceAll("bravo secret gadget 1", "");
+      expectNoneOf(echoed, ["bravo", ...(typed.includes(B.orgId.toLowerCase()) ? [] : [B.orgId.toLowerCase()])], "create_order");
+    }
+    // The refusal for B's id says the same as for an id that exists nowhere (it does not confirm that B has it).
+    const gone = text(await call(A.admin, "create_order", { customer_id: 999_999, items: [{ product_id: own.product, quantity: 1 }] }));
+    const bravoId = text(await call(A.admin, "create_order", { customer_id: customers[0], items: [{ product_id: own.product, quantity: 1 }] }));
+    expect(bravoId.replaceAll(String(customers[0]), "N")).toBe(gone.replaceAll("999999", "N"));
+    expect([await count(asOwner, "orders", A.orgId), await count(enterprise.admin, "orders", B.orgId), await count(enterprise.admin, "order_items", B.orgId)]).toEqual(before);
+
+    // A legitimate order lands in A's own database, and B's is untouched.
+    const ok = await call(A.admin, "create_order", { customer_id: own.customer, items: [{ product_id: own.product, quantity: 1 }] });
+    expect(ok.result?.isError, text(ok)).not.toBe(true);
+    expect(await count(asOwner, "orders", A.orgId)).toBe(before[0] + 1);
+    expect(await count(enterprise.admin, "orders", B.orgId)).toBe(before[1]);
+  },
+
+  async list_company_members() {
+    const reply = await call(A.admin, "list_company_members", { limit: 100 });
+    expect(reply.result?.isError, text(reply)).not.toBe(true);
+    expectNoneOf(reply, bravo, "list_company_members");
+    const members = (reply.result?.structuredContent as { members: { userId: string }[] }).members.map((m) => m.userId).sort();
+    expect(members).toEqual([A.admin.userId, A.member.userId].sort());
+  },
+
+  async list_my_companies() {
+    const reply = await call(A.admin, "list_my_companies");
+    expectNoneOf(reply, bravo, "list_my_companies");
+    expect((reply.result?.structuredContent as { companies: { id: string }[] }).companies.map((c) => c.id)).toEqual([A.orgId]);
+  },
+
+  async get_company_settings() {
+    await call(B.admin, "update_company_settings", { currency: "JPY", fiscal_year_start_month: 4, sales_threshold: 777 });
+    await call(B.admin, "get_company_settings");
+    // A has set nothing: it must not be shown B's settings, from the database or from the cache.
+    const reply = await call(A.admin, "get_company_settings");
+    expect(reply.result?.structuredContent).toEqual({ configured: false });
+    expectNoneOf(reply, ["jpy", "777", ...bravo], "get_company_settings");
+  },
+
+  async update_company_settings() {
+    await call(B.admin, "update_company_settings", { currency: "JPY", fiscal_year_start_month: 4, sales_threshold: 777 });
+    const bravoBefore = await enterprise.admin(async (c) => (await c.query("SELECT currency, fiscal_year_start_month, sales_threshold::float8 AS t FROM company_settings WHERE org_id = $1", [B.orgId])).rows);
+    // A changes its own settings, and tries to name B's company while doing it.
+    expect((await call(A.admin, "update_company_settings", { currency: "USD", fiscal_year_start_month: 1, sales_threshold: 1 })).result?.isError).not.toBe(true);
+    expect((await call(A.admin, "update_company_settings", { currency: "EUR", org_id: B.orgId })).result?.isError).toBe(true);
+    const bravoAfter = await enterprise.admin(async (c) => (await c.query("SELECT currency, fiscal_year_start_month, sales_threshold::float8 AS t FROM company_settings WHERE org_id = $1", [B.orgId])).rows);
+    expect(bravoAfter).toEqual(bravoBefore);
+    expect(bravoAfter[0].currency).toBe("JPY");
+    // And A's change is in A's database only.
+    expect(await count(asOwner, "company_settings", A.orgId)).toBe(1);
+    expect(await count(enterprise.admin, "company_settings", A.orgId)).toBe(0);
+  },
+
+  async invite_member() {
+    const before = await (await authAdapter()).findMany({ model: "invitation", where: [{ field: "organizationId", value: B.orgId }] });
+    // A invites B's own people: the invitation is A's, and B gets nothing.
+    for (const person of [B.admin, B.member]) {
+      const reply = await call(A.admin, "invite_member", { email: person.email });
+      expect(reply.result?.isError, text(reply)).not.toBe(true);
+    }
+    const after = await (await authAdapter()).findMany({ model: "invitation", where: [{ field: "organizationId", value: B.orgId }] });
+    expect(after).toEqual(before);
+    const mine = await (await authAdapter()).findMany<{ email: string }>({ model: "invitation", where: [{ field: "organizationId", value: A.orgId }] });
+    expect(mine.map((i) => i.email).sort()).toEqual([B.admin.email, B.member.email].sort());
+    // The invitation changed nobody's membership.
+    const adapter = await authAdapter();
+    expect(await adapter.findMany({ model: "member", where: [{ field: "organizationId", value: B.orgId }] })).toHaveLength(2);
+  },
+
+  async remove_member() {
+    for (const person of [B.admin, B.member]) {
+      const reply = await call(A.admin, "remove_member", { email: person.email });
+      expect(reply.result?.isError).toBe(true);
+      expect(text(reply)).toMatch(/not a member of this company/);
+    }
+    // B's people are all still there, and still work.
+    const adapter = await authAdapter();
+    expect(await adapter.findMany({ model: "member", where: [{ field: "organizationId", value: B.orgId }] })).toHaveLength(2);
+    expect((await call(B.member, "list_orders", { limit: 1 })).result?.isError).not.toBe(true);
+  },
+};
+
+describe("coverage", () => {
+  it("has an attack for every tool the server offers, so a new tool cannot slip through", async () => {
+    expect(Object.keys(attacks).sort()).toEqual(await toolNames(A.admin));
+  });
+});
+
+describe("company A tries to reach company B through every tool", () => {
+  for (const [name, attack] of Object.entries(attacks)) {
+    it(`${name}: every attempt fails`, attack, 60_000);
+  }
+});
+
+describe("positive controls: the same calls work for each company on its own data", () => {
+  it("A reads A's data and B reads B's, from different databases, through the same tool", async () => {
+    const a = await call(A.admin, "list_orders", { customer: "Alpha" });
+    const b = await call(B.admin, "list_orders", { customer: "Bravo", limit: 50 });
+    expect((b.result?.structuredContent as { count: number }).count).toBeGreaterThan(0);
+    // Alpha has a customer but no orders yet; the point is that the search runs and answers for A only.
+    expect(a.result?.isError).not.toBe(true);
+    expectNoneOf(b, markersOf(world, "A"), "B's own answer");
+  });
+});
+
+describe("what a request can say about its company, besides its token", () => {
+  const smuggled: [string, { headers?: Record<string, string>; query?: string }][] = [
+    ["a company header", { headers: { "X-Tenant": B.orgId, "X-Org-Id": B.orgId, "X-Company": B.orgId } }],
+    ["a database header", { headers: { "X-Database": "HYPERDRIVE_ENTERPRISE", "X-Tier": "dedicated" } }],
+    ["a user header", { headers: { "X-User-Id": B.admin.userId } }],
+    ["the query string", { query: `?org_id=${B.orgId}&tenant=${B.orgId}&database=HYPERDRIVE_ENTERPRISE` }],
+  ];
+
+  it.each(smuggled)("%s changes nothing: the answer is still A's", async (_what, options) => {
+    const answer = await raw(A.admin, "tools/call", { name: "list_orders", arguments: { limit: 50 } }, options);
+    expect(wasRefused(answer)).toBe(false);
+    expectNoneOf(answer.body, bravo, "list_orders with smuggled company");
+    expect(answer.body).toContain("order_id");
+  });
+});
