@@ -1,0 +1,74 @@
+import { McpServer } from "@modelcontextprotocol/server";
+import { registerAddPolicyDocumentTool } from "./tools/add-policy-document";
+import { registerAnswerBusinessQuestionTool } from "./tools/answer-business-question";
+import { registerCompareDesignsTool } from "./tools/compare-designs";
+import { registerCreateOrderTool } from "./tools/create-order";
+import { registerDescribeSchemaTool } from "./tools/describe-schema";
+import { registerFindProductsTool } from "./tools/find-products";
+import { registerGetCompanySettingsTool } from "./tools/get-company-settings";
+import { registerGetSalesSummaryTool } from "./tools/get-sales-summary";
+import { registerInviteMemberTool } from "./tools/invite-member";
+import { registerListCompanyMembersTool } from "./tools/list-company-members";
+import { registerListMyCompaniesTool } from "./tools/list-my-companies";
+import { registerListOrdersTool } from "./tools/list-orders";
+import { registerRemoveMemberTool } from "./tools/remove-member";
+import { registerShowOrderFormTool } from "./tools/show-order-form";
+import { registerSearchSalesPolicyTool } from "./tools/search-sales-policy";
+import { registerAddToDraftTool } from "./tools/add-to-draft";
+import { registerClearDraftTool } from "./tools/clear-draft";
+import { registerSubmitDraftTool } from "./tools/submit-draft";
+import { registerViewDraftTool } from "./tools/view-draft";
+import { registerGetCompanyPlaybookTool } from "./tools/get-company-playbook";
+import { registerUpdateCompanyPlaybookTool } from "./tools/update-company-playbook";
+import { registerUpdateCompanySettingsTool } from "./tools/update-company-settings";
+import { skills } from "./skills";
+import { registerWidgetResources } from "./widgets/register";
+
+// The factory createMcpHandler calls on every request. It must return a new
+// McpServer each time and keep nothing in module scope: business data lives in
+// Neon (see db.ts) and sign-in data in D1, never in the Worker's memory.
+export function createServer(): McpServer {
+  const server = new McpServer(
+    // The title is the human-readable name some clients show for the server.
+    { name: "learn-mcp-step-11", title: "Stockroom Sales", version: "0.1.0" },
+    {
+      // Sent when a client connects. It tells the model what this server is
+      // for, so a question about sales is linked to these tools even in a fresh
+      // chat where no tool is named. Facts only: how to behave belongs in the
+      // tool descriptions.
+      instructions:
+        "Stockroom's sales assistant. It answers questions about a company's sales (customers, products, orders and revenue) from that company's own database, lists its orders a page at a time, totals sales by month, product or customer, records new orders when asked, explains how that database is organised, and can show how the original flat spreadsheet differs from the normalized design. Amounts are in US dollars. Each person sees only the company they connected to. Company admins can also see, invite and remove the people in their company, and change its settings (currency, fiscal year start, sales threshold), which everyone in it can read. It also answers questions about the company's written sales policies (discounts, returns, credit terms) by meaning, citing the document and line or saying the policies do not cover it, finds products by what they are for, and lets admins load policy documents. In chats that can draw screens it shows an orders table, a sales chart and a new-order form; elsewhere the same answers come as text. Each person can also build a draft order over several messages (add_to_draft, view_draft, clear_draft, submit_draft), kept in their own Durable Object, and every write tool is limited to 20 calls per person per minute. It also serves skills: a shared monthly-sales-review playbook for everyone and a company-playbook built from the signed-in company's own targets, terms and sign-off steps, which any member can also read with get_company_playbook (for clients that cannot read skills) and company admins change with update_company_playbook.",
+    },
+  );
+
+  registerDescribeSchemaTool(server);
+  registerAnswerBusinessQuestionTool(server);
+  registerCompareDesignsTool(server);
+  registerListOrdersTool(server);
+  registerGetSalesSummaryTool(server);
+  registerCreateOrderTool(server);
+  registerListCompanyMembersTool(server);
+  registerListMyCompaniesTool(server);
+  registerGetCompanySettingsTool(server);
+  registerUpdateCompanySettingsTool(server);
+  registerInviteMemberTool(server);
+  registerRemoveMemberTool(server);
+  registerSearchSalesPolicyTool(server);
+  registerFindProductsTool(server);
+  registerAddPolicyDocumentTool(server);
+  // The screens (step 9): three ui:// resources, and show_order_form, which opens
+  // the form. list_orders and get_sales_summary point at their screens themselves.
+  registerWidgetResources(server);
+  registerShowOrderFormTool(server);
+  // Skills over MCP (step 10): the shared monthly-sales-review skill and the caller's
+  // own company-playbook, served by the SDK's extension from src/skills/source.ts.
+  skills.attach(server);
+  registerGetCompanyPlaybookTool(server);
+  registerAddToDraftTool(server);
+  registerViewDraftTool(server);
+  registerClearDraftTool(server);
+  registerSubmitDraftTool(server);
+  registerUpdateCompanyPlaybookTool(server);
+
+  return server;
+}
