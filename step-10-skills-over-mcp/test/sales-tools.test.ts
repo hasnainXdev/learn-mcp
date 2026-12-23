@@ -59,7 +59,7 @@ beforeAll(async () => {
 
 describe("the tools list", () => {
   // The tools that change data: an order, the company settings, who is in the company.
-  const WRITES = ["create_order", "update_company_settings", "invite_member", "remove_member", "add_policy_document"];
+  const WRITES = ["create_order", "update_company_settings", "invite_member", "remove_member", "add_policy_document", "update_company_playbook"];
   it.each(LANES)("has the sales tools, read-only except the five that change data (%s clients)", async (lane) => {
     const reply = await rpc(lane, "tools/list", {});
     const tools = (reply.result as unknown as {
@@ -73,6 +73,7 @@ describe("the tools list", () => {
       "create_order",
       "describe_schema",
       "find_products",
+      "get_company_playbook",
       "get_company_settings",
       "get_sales_summary",
       "invite_member",
@@ -82,6 +83,7 @@ describe("the tools list", () => {
       "remove_member",
       "search_sales_policy",
       "show_order_form",
+      "update_company_playbook",
       "update_company_settings",
     ]);
     for (const tool of tools) {

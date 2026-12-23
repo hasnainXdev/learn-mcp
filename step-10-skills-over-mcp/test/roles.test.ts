@@ -207,6 +207,7 @@ describe("what the connector may not do", () => {
     expect(rights).toEqual({
       "public.categories": crud,
       // Settings are changed and read, never deleted, by the connector.
+      "public.company_playbooks": "INSERT,SELECT,UPDATE",
       "public.company_settings": "INSERT,SELECT,UPDATE",
       "public.customers": crud,
       "public.order_items": crud,

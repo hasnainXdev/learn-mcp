@@ -37,7 +37,7 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "a953e62159664ecfbb83692e91d5d020"
+      "id": "d4259e6daea14e43a31e82c6821a6db9"
     },
     // A dedicated tenant database (TENANCY.md): the enterprise tier's own Neon
     // project. The tenants table names this binding for a company on that tier,
@@ -45,7 +45,7 @@
     // dedicated database is bound as HYPERDRIVE_<NAME>.
     {
       "binding": "HYPERDRIVE_ENTERPRISE",
-      "id": "8661f997b3bb49a2a814dfa58896e462"
+      "id": "a90078c9b18343479760f25d2cb91268"
     }
   ],
   // Company settings cache (src/settings.ts). Settings live in Neon, under
@@ -54,7 +54,7 @@
   "kv_namespaces": [
     {
       "binding": "SETTINGS_KV",
-      "id": "9df57d52833b41f495e183149339ff6c"
+      "id": "95ce673e36a542969486004d5eed2bd5"
     }
   ],
   // Workers AI turns text into embeddings (src/embeddings.ts). The model is
@@ -70,7 +70,7 @@
       "binding": "DB",
       "database_name": "learn-mcp-step-10-auth",
       // The id printed by `wrangler d1 create learn-mcp-step-10-auth`.
-      "database_id": "5ef7379e-25c7-4654-b0e6-058589de3e14",
+      "database_id": "79225adb-0af2-45d5-9e4b-e41ce1068ad2",
       // Where `wrangler d1 migrations apply` looks for the schema files.
       "migrations_dir": "migrations"
     }

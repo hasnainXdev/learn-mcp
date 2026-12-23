@@ -14,7 +14,10 @@ import { registerListOrdersTool } from "./tools/list-orders";
 import { registerRemoveMemberTool } from "./tools/remove-member";
 import { registerShowOrderFormTool } from "./tools/show-order-form";
 import { registerSearchSalesPolicyTool } from "./tools/search-sales-policy";
+import { registerGetCompanyPlaybookTool } from "./tools/get-company-playbook";
+import { registerUpdateCompanyPlaybookTool } from "./tools/update-company-playbook";
 import { registerUpdateCompanySettingsTool } from "./tools/update-company-settings";
+import { skills } from "./skills";
 import { registerWidgetResources } from "./widgets/register";
 
 // The factory createMcpHandler calls on every request. It must return a new
@@ -30,7 +33,7 @@ export function createServer(): McpServer {
       // chat where no tool is named. Facts only: how to behave belongs in the
       // tool descriptions.
       instructions:
-        "Stockroom's sales assistant. It answers questions about a company's sales (customers, products, orders and revenue) from that company's own database, lists its orders a page at a time, totals sales by month, product or customer, records new orders when asked, explains how that database is organised, and can show how the original flat spreadsheet differs from the normalized design. Amounts are in US dollars. Each person sees only the company they connected to. Company admins can also see, invite and remove the people in their company, and change its settings (currency, fiscal year start, sales threshold), which everyone in it can read. It also answers questions about the company's written sales policies (discounts, returns, credit terms) by meaning, citing the document and line or saying the policies do not cover it, finds products by what they are for, and lets admins load policy documents. In chats that can draw screens it shows an orders table, a sales chart and a new-order form; elsewhere the same answers come as text.",
+        "Stockroom's sales assistant. It answers questions about a company's sales (customers, products, orders and revenue) from that company's own database, lists its orders a page at a time, totals sales by month, product or customer, records new orders when asked, explains how that database is organised, and can show how the original flat spreadsheet differs from the normalized design. Amounts are in US dollars. Each person sees only the company they connected to. Company admins can also see, invite and remove the people in their company, and change its settings (currency, fiscal year start, sales threshold), which everyone in it can read. It also answers questions about the company's written sales policies (discounts, returns, credit terms) by meaning, citing the document and line or saying the policies do not cover it, finds products by what they are for, and lets admins load policy documents. In chats that can draw screens it shows an orders table, a sales chart and a new-order form; elsewhere the same answers come as text. It also serves skills: a shared monthly-sales-review playbook for everyone and a company-playbook built from the signed-in company's own targets, terms and sign-off steps, which any member can also read with get_company_playbook (for clients that cannot read skills) and company admins change with update_company_playbook.",
     },
   );
 
@@ -53,6 +56,11 @@ export function createServer(): McpServer {
   // the form. list_orders and get_sales_summary point at their screens themselves.
   registerWidgetResources(server);
   registerShowOrderFormTool(server);
+  // Skills over MCP (step 10): the shared monthly-sales-review skill and the caller's
+  // own company-playbook, served by the SDK's extension from src/skills/source.ts.
+  skills.attach(server);
+  registerGetCompanyPlaybookTool(server);
+  registerUpdateCompanyPlaybookTool(server);
 
   return server;
 }

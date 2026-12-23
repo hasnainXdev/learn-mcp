@@ -18,6 +18,7 @@ describe("server", () => {
       "create_order",
       "describe_schema",
       "find_products",
+      "get_company_playbook",
       "get_company_settings",
       "get_sales_summary",
       "invite_member",
@@ -27,10 +28,11 @@ describe("server", () => {
       "remove_member",
       "search_sales_policy",
       "show_order_form",
+      "update_company_playbook",
       "update_company_settings",
     ]);
-    // Five tools change data (an order, the company settings, who is in the company, a policy document); every other one is read-only.
-    const writes = ["create_order", "update_company_settings", "invite_member", "remove_member", "add_policy_document"];
+    // Six tools change data (an order, the company settings, the company playbook, who is in the company, a policy document); every other one is read-only.
+    const writes = ["create_order", "update_company_settings", "invite_member", "remove_member", "add_policy_document", "update_company_playbook"];
     for (const tool of tools) expect(tool.annotations?.readOnlyHint, tool.name).toBe(!writes.includes(tool.name));
   });
 

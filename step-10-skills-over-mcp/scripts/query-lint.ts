@@ -11,7 +11,7 @@
 // which is why the other check (running every query as a role that bypasses
 // row-level security) exists too.
 
-const BUSINESS_TABLES = ["customers", "categories", "products", "orders", "order_items", "flat_sales", "tenants", "company_settings", "policy_documents", "policy_passages"];
+const BUSINESS_TABLES = ["customers", "categories", "products", "orders", "order_items", "flat_sales", "tenants", "company_settings", "policy_documents", "policy_passages", "company_playbooks"];
 
 export interface Finding {
   file: string;

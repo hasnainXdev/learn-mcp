@@ -238,7 +238,7 @@ describe("the policy itself, read from the catalog", () => {
         )
       ).rows,
     );
-    expect(policies.map((p) => p.tbl)).toEqual(["public.categories", "public.company_settings", "public.customers", "public.order_items", "public.orders", "public.policy_documents", "public.policy_passages", "public.products", "public.tenants", "staging.flat_sales"]);
+    expect(policies.map((p) => p.tbl)).toEqual(["public.categories", "public.company_playbooks", "public.company_settings", "public.customers", "public.order_items", "public.orders", "public.policy_documents", "public.policy_passages", "public.products", "public.tenants", "staging.flat_sales"]);
     for (const policy of policies) {
       expect(policy.polname).toBe("tenant_isolation");
       expect(policy.polcmd).toBe("*");

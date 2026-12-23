@@ -142,6 +142,39 @@ const attacks: Record<string, () => Promise<void>> = {
     expect(customers.some((c) => c.name.toLowerCase().includes("bravo"))).toBe(false);
   },
 
+  async get_company_playbook() {
+    await call(B.admin, "update_company_playbook", { sales_targets: "Bravo secret target 4242" });
+    // A has written nothing: it must not be shown B's playbook.
+    const reply = await call(A.admin, "get_company_playbook");
+    expect(reply.result?.structuredContent).toEqual({ configured: false });
+    expectNoneOf(reply, ["4242", ...bravo], "get_company_playbook");
+    // Naming B's company changes nothing.
+    expect((await call(A.admin, "get_company_playbook", { org_id: B.orgId })).result?.isError ?? true).toBeTruthy();
+  },
+
+  async update_company_playbook() {
+    // A's admin writes A's playbook; B's rows (in B's own database) never change, and A's text never reaches B.
+    const before = await asOwner(async (c) => (await c.query("SELECT count(*)::int AS n FROM company_playbooks WHERE org_id = $1", [B.orgId])).rows[0].n as number);
+    const attempts: Record<string, unknown>[] = [
+      { sales_targets: "Alpha written target", org_id: B.orgId },
+      { sales_targets: "Alpha written target", user_id: B.admin.userId },
+      { sales_targets: "Alpha written target", tenant: B.orgId },
+    ];
+    for (const args of attempts) {
+      const reply = await call(A.admin, "update_company_playbook", args);
+      expect(reply.result?.isError ?? reply.error !== undefined, JSON.stringify(args)).toBeTruthy();
+    }
+    // A member of A may not write at all, and neither may A's member write B's.
+    expect(text(await call(A.member, "update_company_playbook", { sales_targets: "x" }))).toMatch(/Forbidden \(403\)/);
+    const ok = await call(A.admin, "update_company_playbook", { sales_targets: "Alpha written target" });
+    expect(ok.result?.isError, text(ok)).not.toBe(true);
+    expectNoneOf(ok, bravo, "update_company_playbook");
+    // B's own database has none of A's text, and the shared database has none of B's.
+    const inB = await enterprise.admin(async (c) => (await c.query("SELECT count(*)::int AS n FROM company_playbooks WHERE sales_targets ILIKE '%alpha%'")).rows[0].n as number);
+    expect(inB).toBe(0);
+    expect(await asOwner(async (c) => (await c.query("SELECT count(*)::int AS n FROM company_playbooks WHERE org_id = $1", [B.orgId])).rows[0].n as number)).toBe(before);
+  },
+
   async search_sales_policy() {
     const question = "What is the Bravo Zebra discount for platinum customers?";
     const saved = await call(B.admin, "add_policy_document", { document_id: "zebra", title: "Zebra rules", text: "1. The Bravo Zebra discount is 77% for platinum customers." });

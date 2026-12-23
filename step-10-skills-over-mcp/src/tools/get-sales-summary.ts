@@ -48,7 +48,7 @@ export function registerGetSalesSummaryTool(server: McpServer): void {
 
 In a chat that can draw screens this opens a SALES CHART (bars by month, product or customer, with buttons to switch the grouping), so a trend or ranking question is best answered with it and a one-sentence takeaway rather than a repeated table. In one that cannot, the text table is the answer.
 
-The totals are exact, from fixed queries: report them as returned and never estimate. total covers the whole period even when the rows shown are cut to limit (truncated tells you). The same figures come from answer_business_question (monthly_revenue, top_products, best_customers); this tool adds the grand total and keeps the answer short. To see individual orders use list_orders. This tool only reads and changes nothing.`,
+The totals are exact, from fixed queries: report them as returned and never estimate. total covers the whole period even when the rows shown are cut to limit (truncated tells you). The same figures come from answer_business_question (monthly_revenue, top_products, best_customers); this tool adds the grand total and keeps the answer short. To see individual orders use list_orders. For a full monthly review (trend, drivers, unusual orders, recommendations) follow the monthly-sales-review skill, which uses this tool several times. This tool only reads and changes nothing.`,
       inputSchema,
       outputSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },

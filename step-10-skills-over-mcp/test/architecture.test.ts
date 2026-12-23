@@ -33,14 +33,15 @@ describe("how the code reaches the database", () => {
 
   it("every tool that reads business data does it through forTenant", () => {
     const usesDb = codeWhere(/from\s+["']\.\.\/db["']/, (path) => path.startsWith("src/tools/"));
+    // update_company_playbook reaches Neon through src/skills/playbook.ts, which calls forTenant for it.
     // Seven tools query the sales tables themselves (the new one, show_order_form, lists the form's customers
     // and products), and the three search tools (search_sales_policy,
     // find_products, add_policy_document) use the queries in src/search. The two settings tools reach
     // Neon through src/settings.ts, which calls forTenant for them.
-    expect(usesDb.length).toBe(12);
+    expect(usesDb.length).toBe(14);
     for (const path of usesDb) {
       const source = code(files.find((f) => f.path === path)?.text ?? "");
-      expect(source, path).toMatch(/\bforTenant\(|from\s+["']\.\.\/settings["']/);
+      expect(source, path).toMatch(/\bforTenant\(|from\s+["']\.\.\/(settings|skills\/playbook)["']/);
     }
   });
 

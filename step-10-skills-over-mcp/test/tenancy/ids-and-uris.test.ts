@@ -87,6 +87,9 @@ describe("guessed customer and product ids", () => {
 });
 
 describe("resources and prompts", () => {
+  // Since step 10 the server also offers one resource TEMPLATE: skill://{+path}, the address
+  // of every skill file. The skill files are covered in test/skills.test.ts (each company
+  // gets only its own playbook; no address holds a company id).
   // Since step 9 the server offers exactly three resources: the fixed screens
   // (ui://stockroom/*.html). They hold no data and no company, and are the same for
   // everyone; test/widgets.test.ts checks that. Nothing else may appear: no templates,
@@ -95,7 +98,7 @@ describe("resources and prompts", () => {
   const lanes = ["modern", "legacy"] as const;
   const SCREENS = ["ui://stockroom/order-form.html", "ui://stockroom/orders-table.html", "ui://stockroom/sales-chart.html"];
 
-  it.each(lanes)("lists to A only the three fixed screens, no templates and no prompts (%s clients)", async (lane) => {
+  it.each(lanes)("lists to A only the three fixed screens, the one skill template and no prompts (%s clients)", async (lane) => {
     for (const method of ["resources/list", "resources/templates/list", "prompts/list"]) {
       const answer = await raw(A.admin, method, {}, { lane });
       expectNoneOf(answer.body, bravo, method);
@@ -103,8 +106,12 @@ describe("resources and prompts", () => {
         const listed = [...answer.body.matchAll(/"uri"\s*:\s*"([^"]+)"/g)].map((m) => m[1]).sort();
         expect(listed, "resources/list now offers something new: add tenant tests for it in this file").toEqual(SCREENS);
       } else {
-        const offered = /"(resourceTemplates|prompts)"\s*:\s*\[\s*\{/.test(answer.body);
-        expect(offered, `${method} now offers something: add tenant tests for it in this file`).toBe(false);
+        if (method === "prompts/list") {
+          expect(/"prompts"\s*:\s*\[\s*\{/.test(answer.body), `${method} now offers something: add tenant tests for it in this file`).toBe(false);
+        } else {
+          const templates = [...answer.body.matchAll(/"uriTemplate"\s*:\s*"([^"]+)"/g)].map((m) => m[1]);
+          expect(templates, `${method} now offers something new: add tenant tests for it in this file`).toEqual(["skill://{+path}"]);
+        }
       }
     }
   });
