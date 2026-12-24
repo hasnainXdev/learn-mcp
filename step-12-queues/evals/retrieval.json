@@ -1,0 +1,25 @@
+{
+  "note": "Sixteen questions, eight per company: six the policies answer and two they do not. The casual ones (tea, opening hours, day off) were added after a real test: a chatty question scored lower than my neat ones. 'expect' is the document and line that must be among the top three passages (and above the threshold), or 'abstain'. 'contains' checks the passage is THIS company's version of the rule. Change a question only on purpose: the numbers in retrieval-baseline.json are measured against this file.",
+  "companies": {
+    "eval-standard": "standard",
+    "eval-cautious": "cautious"
+  },
+  "questions": [
+    { "id": "std-1", "company": "eval-standard", "question": "What is the biggest discount a salesperson can give a new customer on their own?", "expect": { "document": "discounts", "line": 4, "contains": "15%" } },
+    { "id": "std-2", "company": "eval-standard", "question": "How many days do customers have to return unopened items for a refund?", "expect": { "document": "returns", "line": 3, "contains": "30 days" } },
+    { "id": "std-3", "company": "eval-standard", "question": "When can a customer buy on credit, and up to what limit?", "expect": { "document": "credit-terms", "line": 4, "contains": "2,000" } },
+    { "id": "std-4", "company": "eval-standard", "question": "What late fee is charged on overdue invoices?", "expect": { "document": "credit-terms", "line": 5, "contains": "2% per month" } },
+    { "id": "std-5", "company": "eval-standard", "question": "Who pays the courier cost when a customer sends goods back?", "expect": { "document": "returns", "line": 6, "contains": "courier" } },
+    { "id": "std-6", "company": "eval-standard", "question": "What time does the warehouse open on Fridays?", "expect": "abstain" },
+    { "id": "cau-1", "company": "eval-cautious", "question": "What is the biggest discount a salesperson can give a new customer on their own?", "expect": { "document": "discounts", "line": 4, "contains": "10%" } },
+    { "id": "cau-2", "company": "eval-cautious", "question": "Can a customer return items they have opened?", "expect": { "document": "returns", "line": 4, "contains": "faulty" } },
+    { "id": "cau-3", "company": "eval-cautious", "question": "How many paid orders must a customer complete before getting credit?", "expect": { "document": "credit-terms", "line": 3, "contains": "five paid orders" } },
+    { "id": "cau-4", "company": "eval-cautious", "question": "How long until a customer gets their store credit after returning goods?", "expect": { "document": "returns", "line": 7, "contains": "5 working days" } },
+    { "id": "cau-5", "company": "eval-cautious", "question": "Is there a volume discount for orders of 200 units?", "expect": { "document": "discounts", "line": 6, "contains": "5%" } },
+    { "id": "cau-6", "company": "eval-cautious", "question": "Do we ship parcels to Dubai?", "expect": "abstain" },
+    { "id": "std-7", "company": "eval-standard", "question": "A customer opened a bag of tea and wants to send it back, what do we do?", "realOnly": true, "expect": { "document": "returns", "line": 5, "contains": "tea" } },
+    { "id": "std-8", "company": "eval-standard", "question": "What are our opening hours?", "expect": "abstain" },
+    { "id": "cau-7", "company": "eval-cautious", "question": "A customer opened a bag of tea and wants to send it back, what do we do?", "realOnly": true, "expect": { "document": "returns", "line": 5, "contains": "tea" } },
+    { "id": "cau-8", "company": "eval-cautious", "question": "Can I take a day off next week?", "expect": "abstain" }
+  ]
+}

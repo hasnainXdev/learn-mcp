@@ -1,0 +1,113 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-12",
+  "main": "src/index.ts",
+  // Today is 2026-12-23, but the pinned workerd (wrangler 4.170.0) supports dates only up to 2026-12-06 and refuses to start on a later one, so this stays at the newest date it accepts (see NOTES.md).
+  // The date this step was created, in UTC, would normally go here. No "nodejs_compat" flag is
+  // needed: Node.js compatibility is on by default for dates from 2026-08-04.
+  "compatibility_date": "2026-12-06",
+  // Only the address in BETTER_AUTH_URL should answer. Without these two lines
+  // Wrangler also publishes a "preview URL" for every version, with a different
+  // host name: more public addresses for the same secrets and database, none of
+  // which match the issuer in the tokens.
+  "workers_dev": true,
+  "preview_urls": false,
+  // Better Auth imports Zod as "zod/v4" while our code imports "zod". Zod 4
+  // ships both paths as separate files, so the bundle got two copies of Zod and
+  // the Worker failed at startup with "ZodLazy is not a constructor". Pointing
+  // "zod/v4" at "zod" makes every import use the same copy.
+  "alias": {
+    "zod/v4": "zod"
+  },
+  // The public address of this Worker. It is the OAuth issuer and the base of
+  // the MCP server's identifier (<this address>/mcp), so it must match the
+  // address clients connect to. `.dev.vars` overrides it for `npm run dev`.
+  // BETTER_AUTH_SECRET and DATABASE_URL (the Neon connection string) are secrets,
+  // so they are not here: see .dev.vars.example.
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-12.codewithhasnainbro.workers.dev"
+  },
+  // The business database (Neon), reached through Hyperdrive. Hyperdrive keeps a
+  // pool of connections near Neon and hands the Worker one per transaction, so
+  // many short requests do not open a Postgres connection each. The id is the one
+  // printed by `wrangler hyperdrive create`. The connection string lives in
+  // Hyperdrive, not here: the Worker only ever sees env.HYPERDRIVE.connectionString.
+  // For `npm run dev` the string comes from the git-ignored .env.connector-dev
+  // (see package.json), never from this file.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "0d762c9c15c64f1da323857127156dcd"
+    },
+    // A dedicated tenant database (TENANCY.md): the enterprise tier's own Neon
+    // project. The tenants table names this binding for a company on that tier,
+    // and only the tenant router (src/tenant-router.ts) ever reads it. Every
+    // dedicated database is bound as HYPERDRIVE_<NAME>.
+    {
+      "binding": "HYPERDRIVE_ENTERPRISE",
+      "id": "ce62c62bdba44136a0fac2e9772dcc5e"
+    }
+  ],
+  // Company settings cache (src/settings.ts). Settings live in Neon, under
+  // row-level security; KV only holds a short-lived copy under a key that starts
+  // with the company (tenantKey), so one company can never be handed another's.
+  "kv_namespaces": [
+    {
+      "binding": "SETTINGS_KV",
+      "id": "88c63bd08238473b9ad72f0197896294"
+    }
+  ],
+  // Per-user state (step 11): one UserState Durable Object per signed-in person,
+  // named org:<orgId>:user:<userId> (src/state/user-object.ts). It holds the draft
+  // order and the write-call counter. SQLite-backed (new_sqlite_classes), which is the
+  // storage Cloudflare recommends for new objects and the only one on the free plan.
+  "durable_objects": {
+    "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }],
+  // Background imports (step 12). bulk_import_orders is the PRODUCER: it puts the CSV rows on
+  // ORDER_IMPORTS, 50 to a message. This same Worker is the CONSUMER: its queue() handler
+  // (src/index.ts) receives them in batches. The step number is in the names on purpose: a queue
+  // has ONE consumer, so a later step that copied this config under the same name would take this
+  // step's messages. max_retries: a message that fails 3 times is moved to the dead-letter
+  // queue, whose own consumer marks its rows failed so the import still finishes (a dead-letter
+  // queue nobody reads keeps messages for 4 days, then deletes them).
+  "queues": {
+    "producers": [{ "binding": "ORDER_IMPORTS", "queue": "learn-mcp-step-12-order-imports" }],
+    "consumers": [
+      {
+        "queue": "learn-mcp-step-12-order-imports",
+        // Up to 5 messages (250 rows) per delivery, or whatever has arrived after 2 seconds.
+        "max_batch_size": 5,
+        "max_batch_timeout": 2,
+        "max_retries": 3,
+        "retry_delay": 10,
+        "dead_letter_queue": "learn-mcp-step-12-order-imports-dlq"
+      },
+      {
+        "queue": "learn-mcp-step-12-order-imports-dlq",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 5
+      }
+    ]
+  },
+  // Workers AI turns text into embeddings (src/embeddings.ts). The model is
+  // @cf/baai/bge-m3, 1,024 numbers per text. Tests and CI never call it: they
+  // set EMBEDDER=test and use a deterministic embedder instead.
+  "ai": {
+    "binding": "AI"
+  },
+  // Sign-in data only (users, sessions, companies, OAuth clients and tokens).
+  // Business data never goes here. The code reads the database as env.DB.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "learn-mcp-step-12-auth",
+      // The id printed by `wrangler d1 create learn-mcp-step-12-auth`.
+      "database_id": "ba157c0c-265e-4885-b5b3-d0bd47e49289",
+      // Where `wrangler d1 migrations apply` looks for the schema files.
+      "migrations_dir": "migrations"
+    }
+  ]
+}
