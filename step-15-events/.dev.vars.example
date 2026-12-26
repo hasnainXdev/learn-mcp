@@ -1,0 +1,56 @@
+# Copy this file to .dev.vars (it is git-ignored) and fill in the secret.
+# Generate one with: openssl rand -base64 32
+# For the deployed Worker, set the secret with: npx wrangler secret put BETTER_AUTH_SECRET
+BETTER_AUTH_SECRET=replace-with-a-long-random-value
+# Only for local development; the deployed address is "vars" in wrangler.jsonc.
+BETTER_AUTH_URL=http://localhost:8787
+
+# Nothing about the database goes in this file. wrangler dev hands EVERYTHING in
+# .dev.vars to the Worker, and the Worker must never hold the owner's password.
+#
+# The Neon connection strings live in other git-ignored files (all matched by
+# ".env.*" in .gitignore), one line each:
+#
+#   .env.dev                DATABASE_URL=<OWNER string of the dev branch>
+#   .env.step-15            DATABASE_URL=<OWNER string of the step-15 (production) branch>
+#       The owner string (neondb_owner) is for the scripts only: migrate, seed, check.
+#       Copy it from the Neon console: Connect, the branch, role neondb_owner.
+#
+#   .env.connector-dev      written by `npm run db:connector`; read by `npm run dev`,
+#                           so the local Worker logs in as the connector role
+#   .env.connector-step-15  written by `npm run db:connector:step`; the string you
+#                           give to `wrangler hyperdrive create`
+#       The connector string is for the Worker only. A script writes it, and nobody
+#       prints it or pastes it into chat.
+#
+# Tests use none of these. `npm test` starts its own Postgres in Docker and removes
+# it afterwards. With no Docker, run a local Postgres and set TEST_DATABASE_URL (an
+# admin login on this computer) in your shell when you test.
+#
+# A DEDICATED tenant database (an enterprise company's own Neon project, see
+# TENANCY.md) follows the same pattern, named after its Hyperdrive binding
+# (HYPERDRIVE_ENTERPRISE -> "enterprise"):
+#
+#   .env.enterprise            DATABASE_URL=<OWNER string of the enterprise project>
+#   .env.connector-enterprise  written by `npm run db:connector:enterprise`; the string
+#                              you give to `wrangler hyperdrive create`
+#
+# `npm run db:migrate:all` applies the numbered migrations to the shared database and
+# to every dedicated one bound in wrangler.jsonc, reporting each separately.
+# `npm run tenant:set -- <company id> dedicated HYPERDRIVE_ENTERPRISE` moves a company
+# (run it against the SHARED database: that is where the tenants table is read).
+
+# SEARCH BY MEANING (step 8, kept in this step). `npm run embed` and `npm run eval:retrieval` run on
+# your computer and call Workers AI through Cloudflare's REST API, so they need an
+# API token. Keep it in one more git-ignored file:
+#
+#   .env.workers-ai
+#       CLOUDFLARE_ACCOUNT_ID=<your account id>
+#       WORKERS_AI_API_TOKEN=<a token with the "Workers AI" permission>
+#
+# The token is deliberately NOT called CLOUDFLARE_API_TOKEN: Wrangler reads that name
+# and would use this token for deploys too. Create it in the Cloudflare dashboard:
+# My Profile, API Tokens, Create Token, the "Workers AI" template. Nothing here is
+# needed by the Worker itself: it reaches Workers AI through its AI binding.
+#
+# Tests and CI use the deterministic test embedder (EMBEDDER=test) and need none of this.
