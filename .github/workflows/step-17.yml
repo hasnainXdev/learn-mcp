@@ -1,0 +1,50 @@
+name: step-17
+
+# Runs the architecture check, the typecheck and the tests on every push and pull request that
+# touches step 17. The tests start their own Postgres in Docker (GitHub's runners have Docker) and
+# use the deterministic test embedder, so CI needs no secrets and no Cloudflare login.
+on:
+  push:
+    paths:
+      - "step-17-testing-and-observability/**"
+      - ".github/workflows/step-17.yml"
+  pull_request:
+    paths:
+      - "step-17-testing-and-observability/**"
+      - ".github/workflows/step-17.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-17-testing-and-observability
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-17-testing-and-observability/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      # .dev.vars is git-ignored, so CI makes its own with throwaway values (never real secrets).
+      - name: Create .dev.vars for the tests
+        run: |
+          {
+            echo "BETTER_AUTH_SECRET=ci-only-secret-for-tests-0123456789abcdef"
+            echo "CONFIRMATION_KEY=ci-only-confirmation-key-0123456789abcdef"
+            echo "BETTER_AUTH_URL=http://localhost:8787"
+          } > .dev.vars
+
+      - name: Architecture check
+        run: bash scripts/check-architecture.sh
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
