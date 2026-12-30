@@ -1,0 +1,5 @@
+{
+  "note": "The numbers a change must not drop below. 'test' is the deterministic test embedder CI uses. 'real' is bge-m3 on Workers AI: run `npm run eval:retrieval` once, copy the numbers here and into NOTES.md, then CI-side checks can use them. found = answerable questions whose expected passage is in the top three and above the threshold (out of 12 in the real run, 10 in CI). abstained = off-topic questions that correctly got no answer (out of 4).",
+  "test": { "found": 10, "abstained": 4 },
+  "real": { "found": 12, "abstained": 4 }
+}

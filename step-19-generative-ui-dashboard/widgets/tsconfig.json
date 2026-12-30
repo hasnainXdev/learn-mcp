@@ -1,0 +1,17 @@
+{
+  // Type-checks the screens, which run in a browser iframe (so they get the DOM
+  // types and JSX, unlike the Worker in the parent folder). esbuild bundles them.
+  "compilerOptions": {
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "moduleResolution": "bundler",
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["."]
+}
