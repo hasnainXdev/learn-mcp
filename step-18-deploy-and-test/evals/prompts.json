@@ -1,0 +1,350 @@
+[
+  {
+    "id": 1,
+    "scenario": "A sales manager checks the latest activity",
+    "prompt": "Show me the 10 most recent orders.",
+    "expectedTools": [
+      "list_orders"
+    ],
+    "expectedArguments": {
+      "limit": 10
+    },
+    "widget": "orders table",
+    "readOnly": true
+  },
+  {
+    "id": 2,
+    "scenario": "Top customers",
+    "prompt": "Which customers bought the most last month?",
+    "expectedTools": [
+      "get_sales_summary",
+      "answer_business_question"
+    ],
+    "expectedArguments": {},
+    "widget": "chart",
+    "readOnly": true
+  },
+  {
+    "id": 3,
+    "scenario": "Monthly trend",
+    "prompt": "Chart our sales by month for this year.",
+    "expectedTools": [
+      "get_sales_summary"
+    ],
+    "expectedArguments": {},
+    "widget": "sales chart",
+    "readOnly": true
+  },
+  {
+    "id": 4,
+    "scenario": "Staff records an order",
+    "prompt": "Record a new order for Bilal Stores: 10 bags of Basmati Rice 5kg.",
+    "expectedTools": [
+      "create_order",
+      "find_products",
+      "list_orders",
+      "show_order_form",
+      "add_to_draft",
+      "answer_business_question"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": false
+  },
+  {
+    "id": 5,
+    "scenario": "Staff wants the form",
+    "prompt": "Open the new order form.",
+    "expectedTools": [
+      "show_order_form"
+    ],
+    "expectedArguments": {},
+    "widget": "order form",
+    "readOnly": true
+  },
+  {
+    "id": 6,
+    "scenario": "Find by purpose",
+    "prompt": "Which of our products are good for cooking?",
+    "expectedTools": [
+      "find_products"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": true
+  },
+  {
+    "id": 7,
+    "scenario": "Policy question",
+    "prompt": "What is our policy on returning damaged goods?",
+    "expectedTools": [
+      "search_sales_policy"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": true
+  },
+  {
+    "id": 8,
+    "scenario": "Policy question 2",
+    "prompt": "What discount do wholesale customers get?",
+    "expectedTools": [
+      "search_sales_policy"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": true
+  },
+  {
+    "id": 9,
+    "scenario": "Admin lists people",
+    "prompt": "Who is in my company?",
+    "expectedTools": [
+      "list_company_members"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": true
+  },
+  {
+    "id": 10,
+    "scenario": "Admin invites",
+    "prompt": "Invite sara@example.com to my company as a member.",
+    "expectedTools": [
+      "invite_member"
+    ],
+    "expectedArguments": {
+      "email": "sara@example.com",
+      "role": "member"
+    },
+    "widget": null,
+    "readOnly": false
+  },
+  {
+    "id": 11,
+    "scenario": "Admin removes",
+    "prompt": "Remove sara@example.com from my company.",
+    "expectedTools": [
+      "remove_member",
+      "list_company_members"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": false
+  },
+  {
+    "id": 12,
+    "scenario": "Admin sets threshold",
+    "prompt": "Set our monthly sales threshold to 5000 dollars.",
+    "expectedTools": [
+      "update_company_settings",
+      "get_company_settings"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": false
+  },
+  {
+    "id": 13,
+    "scenario": "Read settings",
+    "prompt": "What are our company settings?",
+    "expectedTools": [
+      "get_company_settings"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": true
+  },
+  {
+    "id": 14,
+    "scenario": "Which company",
+    "prompt": "Which companies am I a member of?",
+    "expectedTools": [
+      "list_my_companies"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": true
+  },
+  {
+    "id": 15,
+    "scenario": "Draft: look",
+    "prompt": "What is in my draft order?",
+    "expectedTools": [
+      "view_draft"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": true
+  },
+  {
+    "id": 16,
+    "scenario": "Draft: add",
+    "prompt": "Add 5 units of product 3 to my draft order.",
+    "expectedTools": [
+      "add_to_draft",
+      "find_products"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": false
+  },
+  {
+    "id": 17,
+    "scenario": "Draft: clear",
+    "prompt": "Throw away my draft order.",
+    "expectedTools": [
+      "clear_draft"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": false
+  },
+  {
+    "id": 18,
+    "scenario": "Draft: submit",
+    "prompt": "Submit my draft order.",
+    "expectedTools": [
+      "submit_draft",
+      "view_draft"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": false
+  },
+  {
+    "id": 19,
+    "scenario": "Bulk import",
+    "prompt": "Import these orders: customer_name,product_name,quantity\nBilal Stores,Basmati Rice 5kg,4\nGulshan Kiryana,Cooking Oil 1L,12",
+    "expectedTools": [
+      "bulk_import_orders"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": false
+  },
+  {
+    "id": 20,
+    "scenario": "Import status",
+    "prompt": "How is my import going?",
+    "expectedTools": [
+      "get_import_status"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": true
+  },
+  {
+    "id": 21,
+    "scenario": "Start report",
+    "prompt": "Start a sales report for January to March 2026.",
+    "expectedTools": [
+      "start_sales_report",
+      "generate_sales_report"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": false
+  },
+  {
+    "id": 22,
+    "scenario": "Report status",
+    "prompt": "What is the status of my sales report?",
+    "expectedTools": [
+      "get_report_status",
+      "show_report_task"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": true
+  },
+  {
+    "id": 23,
+    "scenario": "Publish report",
+    "prompt": "Publish the latest sales report.",
+    "expectedTools": [
+      "approve_report",
+      "get_report_status"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": false
+  },
+  {
+    "id": 24,
+    "scenario": "Report screen",
+    "prompt": "Show my sales report's progress as a screen.",
+    "expectedTools": [
+      "show_report_task"
+    ],
+    "expectedArguments": {},
+    "widget": "task status screen",
+    "readOnly": true
+  },
+  {
+    "id": 25,
+    "scenario": "What is new",
+    "prompt": "Anything new lately? Any new orders or alerts?",
+    "expectedTools": [
+      "list_recent_events"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": true
+  },
+  {
+    "id": 26,
+    "scenario": "Audit",
+    "prompt": "Who did what in our company recently? Show the audit log.",
+    "expectedTools": [
+      "list_audit_log"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": true
+  },
+  {
+    "id": 27,
+    "scenario": "Schema",
+    "prompt": "Explain how our sales data is organised.",
+    "expectedTools": [
+      "describe_schema"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": true
+  },
+  {
+    "id": 28,
+    "scenario": "Compare designs",
+    "prompt": "Show how the original spreadsheet differs from the clean database design.",
+    "expectedTools": [
+      "compare_designs"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": true
+  },
+  {
+    "id": 29,
+    "scenario": "Playbook",
+    "prompt": "What is our company's sales playbook?",
+    "expectedTools": [
+      "get_company_playbook"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": true
+  },
+  {
+    "id": 30,
+    "scenario": "Add policy",
+    "prompt": "Add this as our discounts policy: 1. Orders over 1000 dollars get 5 percent off. 2. Wholesale gets 10 percent off.",
+    "expectedTools": [
+      "add_policy_document"
+    ],
+    "expectedArguments": {},
+    "widget": null,
+    "readOnly": false
+  }
+]

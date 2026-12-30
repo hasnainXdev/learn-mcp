@@ -1,0 +1,141 @@
+name: step-18
+
+# THE PIPELINE for step 18. Every push and pull request runs the checks. A merge to main then:
+#   1. deploys to STAGING (migrations first, then the Worker, then a smoke test),
+#   2. runs the eval gate against the tool definitions (skipped, with a notice, if no Anthropic key is set),
+#   3. waits for a person to approve, then deploys to PRODUCTION the same way.
+# Nothing reaches production without passing the tests, staging and the approval.
+#
+# SETUP, once, in the fork on github.com (Settings):
+#   Secrets and variables > Actions > Secrets:
+#     CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID   a token that may edit Workers, D1, KV, Queues, Hyperdrive
+#     STAGING_DATABASE_URL                          owner connection string of the staging Neon branch
+#     PRODUCTION_DATABASE_URL                       owner connection string of the production (shared) Neon branch
+#     PRODUCTION_ENTERPRISE_DATABASE_URL            owner connection string of the dedicated (enterprise) Neon branch
+#     ANTHROPIC_API_KEY                             optional: turns the eval gate on
+#   Environments: create "staging" and "production". On "production", turn on Required reviewers and
+#   add yourself: that is the manual approval.
+# The Worker's own secrets (BETTER_AUTH_SECRET, CONFIRMATION_KEY) are NOT in CI: set them once per
+# environment with `wrangler secret put ... [--env staging]` (RELEASE.md).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "step-18-deploy-and-test/**"
+      - ".github/workflows/step-18.yml"
+  pull_request:
+    paths:
+      - "step-18-deploy-and-test/**"
+      - ".github/workflows/step-18.yml"
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: step-18-deploy-and-test
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      # .dev.vars is git-ignored, so CI makes its own with throwaway values (never real secrets).
+      - name: Create .dev.vars for the tests
+        run: |
+          {
+            echo "BETTER_AUTH_SECRET=ci-only-secret-for-tests-0123456789abcdef"
+            echo "CONFIRMATION_KEY=ci-only-confirmation-key-0123456789abcdef"
+            echo "BETTER_AUTH_URL=http://localhost:8787"
+          } > .dev.vars
+      - name: Architecture check
+        run: bash scripts/check-architecture.sh
+      - name: Typecheck
+        run: npm run typecheck
+      # Includes the cross-company suite (test/tenancy/*) and the environment checks.
+      - name: Tests
+        run: npm test
+
+  deploy-staging:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - name: Migrate the sign-in database (D1)
+        run: npx wrangler d1 migrations apply learn-mcp-step-18-staging-auth --env staging --remote
+      - name: Migrate the business database (Neon)
+        run: node scripts/migrate.ts
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+      - name: Deploy to staging
+        run: npm run deploy:staging
+      - name: Smoke test staging
+        run: bash scripts/smoke.sh https://learn-mcp-step-18-staging.tryfrelancer23.workers.dev
+
+  evals:
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - name: Eval gate
+        if: env.ANTHROPIC_API_KEY != ''
+        run: npm run evals
+        env:
+          EVAL_MIN_PASS_RATE: "0.85"
+      - name: Eval gate skipped
+        if: env.ANTHROPIC_API_KEY == ''
+        run: echo "::notice::The eval gate was skipped because the ANTHROPIC_API_KEY secret is not set. Set it to block releases that make the model choose worse."
+
+  deploy-production:
+    needs: [deploy-staging, evals]
+    runs-on: ubuntu-latest
+    # The environment's Required reviewers setting is the manual approval: the job waits here.
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - name: Migrate the sign-in database (D1)
+        run: npx wrangler d1 migrations apply learn-mcp-step-18-auth --remote
+      - name: Migrate the business database (Neon, shared tier)
+        run: node scripts/migrate.ts
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+      - name: Migrate the dedicated database (Neon, enterprise tier)
+        run: node scripts/migrate.ts
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_ENTERPRISE_DATABASE_URL }}
+      - name: Deploy to production
+        run: npm run deploy:production
+      - name: Smoke test production
+        run: bash scripts/smoke.sh https://learn-mcp-step-18.tryfrelancer23.workers.dev
