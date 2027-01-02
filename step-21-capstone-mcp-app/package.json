@@ -1,0 +1,56 @@
+{
+  "name": "learn-mcp-step-21",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build:widgets": "node scripts/build-widgets.ts",
+    "predev": "npm run build:widgets",
+    "dev": "node --env-file=.env.connector-dev ./node_modules/wrangler/bin/wrangler.js dev",
+    "typecheck": "npm run build:widgets && wrangler types && tsc && tsc -p widgets",
+    "pretest": "npm run build:widgets",
+    "test": "vitest run",
+    "auth:generate": "auth generate --config scripts/auth.config.ts --adapter kysely --dialect sqlite --output scripts/schema.generated.sql --yes",
+    "db:migrate": "node --env-file=.env.dev scripts/migrate.ts",
+    "db:migrate:step": "node --env-file=.env.step-21 scripts/migrate.ts",
+    "db:seed": "node --env-file=.env.dev scripts/seed-company.ts",
+    "db:seed:step": "node --env-file=.env.step-21 scripts/seed-company.ts",
+    "db:connector": "node --env-file=.env.dev scripts/set-connector-password.ts .env.connector-dev CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE",
+    "db:connector:step": "node --env-file=.env.step-21 scripts/set-connector-password.ts .env.connector-step-21 CONNECTOR_URL",
+    "evals:snapshot": "vitest run test/tool-definitions.test.ts -u",
+    "check:architecture": "bash scripts/check-architecture.sh",
+    "smoke": "bash scripts/smoke.sh",
+    "cf": "node --env-file=.env.cloudflare ./node_modules/wrangler/bin/wrangler.js",
+    "deploy": "npm run build:widgets && node --env-file=.env.cloudflare ./node_modules/wrangler/bin/wrangler.js deploy",
+    "deploy:staging": "npm run build:widgets && node --env-file=.env.cloudflare ./node_modules/wrangler/bin/wrangler.js deploy --env staging",
+    "deploy:production": "npm run deploy"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.29",
+    "@better-auth/mcp": "1.7.29",
+    "@modelcontextprotocol/ext-apps": "2.2.0",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "better-auth": "1.7.29",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.2",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "auth": "1.7.29",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.170.0"
+  }
+}

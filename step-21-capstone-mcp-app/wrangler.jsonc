@@ -1,0 +1,75 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-21",
+  "main": "src/index.ts",
+  // Pinned workerd (wrangler 4.170.0) accepts dates only up to 2026-12-06; a later date
+  // refuses to start. Node.js compatibility is on by default from 2026-08-04.
+  "compatibility_date": "2026-12-06",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true, "persist": true },
+    "traces": { "enabled": true, "head_sampling_rate": 1, "persist": true }
+  },
+  // Better Auth imports Zod as "zod/v4" while our code imports "zod".
+  "alias": {
+    "zod/v4": "zod"
+  },
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-21.stockroom-capstone.workers.dev"
+  },
+  // Company settings cache (src/settings.ts): tenant-scoped keys under tenantKey().
+  "kv_namespaces": [
+    {
+      "binding": "SETTINGS_KV",
+      "id": "3c12062120e849e7888c178e7ad18773"
+    }
+  ],
+  // Business data (Neon), reached through Hyperdrive. The connection string is a
+  // secret held by Hyperdrive, never in this file or the Worker's code.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "4ba5968fe2b447e7835440de01b9a066"
+    }
+  ],
+  // Sign-in data only (users, sessions, companies, OAuth clients and tokens).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "learn-mcp-step-21-auth",
+      "database_id": "fd065b0c-c35f-4db2-8181-d3eac9a2aa93",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "env": {
+    "staging": {
+      "vars": {
+        "BETTER_AUTH_URL": "https://learn-mcp-step-21-staging.stockroom-capstone.workers.dev"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "learn-mcp-step-21-staging-auth",
+          "database_id": "44444444-4444-4444-8444-444444444444",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "kv_namespaces": [
+        {
+          "binding": "SETTINGS_KV",
+          "id": "55555555-5555-4555-8555-555555555555"
+        }
+      ],
+      "hyperdrive": [
+        {
+          "binding": "HYPERDRIVE",
+          "id": "66666666-6666-4666-8666-666666666666"
+        }
+      ]
+    }
+  }
+}

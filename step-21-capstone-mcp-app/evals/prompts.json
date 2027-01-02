@@ -1,0 +1,7 @@
+[
+  {"prompt":"What products are low on stock?","expected_tool":"list_products","expected_screen":"stock-table"},
+  {"prompt":"Show our inventory dashboard.","expected_tool":"get_inventory_kpis","expected_screen":"kpi-dashboard"},
+  {"prompt":"I need to reorder low stock items.","expected_tool":"view_reorder_form","expected_screen":"reorder-form"},
+  {"prompt":"Show recent purchase orders.","expected_tool":"list_purchase_orders","expected_screen":"po-card"},
+  {"prompt":"List suppliers.","expected_tool":"list_suppliers","expected_screen":null}
+]
