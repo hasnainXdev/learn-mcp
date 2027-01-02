@@ -54,20 +54,20 @@
         {
           "binding": "DB",
           "database_name": "learn-mcp-step-21-staging-auth",
-          "database_id": "44444444-4444-4444-8444-444444444444",
+          "database_id": "383c72ae-4430-4b93-a442-7b0f29a2d79c",
           "migrations_dir": "migrations"
         }
       ],
       "kv_namespaces": [
         {
           "binding": "SETTINGS_KV",
-          "id": "55555555-5555-4555-8555-555555555555"
+          "id": "fb9172c0286d4c24885a22e67bfff38a"
         }
       ],
       "hyperdrive": [
         {
           "binding": "HYPERDRIVE",
-          "id": "66666666-6666-4666-8666-666666666666"
+          "id": "577259f329f2486b8bc83198f0d3524b"
         }
       ]
     }

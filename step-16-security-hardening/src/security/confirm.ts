@@ -176,7 +176,7 @@ export async function requireConfirmation(args: { confirmation_token?: string },
   }
 
   // Route 2, first call: say what would happen and hand back a sealed token.
-  const token = await tokenCodec().mint({ tool: what.tool, args: digest }, ctx);
+  const token = await tokenCodec().mint({ tool: what.tool, args: digest, n: crypto.randomUUID() }, ctx);
   return {
     ok: false,
     reply: {
